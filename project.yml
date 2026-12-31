@@ -1,0 +1,61 @@
+name: RipDeluxe
+options:
+  bundleIdPrefix: GINNOV
+  deploymentTarget:
+    macOS: "15.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    MACOSX_DEPLOYMENT_TARGET: "15.0"
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+    ARCHS: "$(ARCHS_STANDARD)"
+packages:
+  RipDeluxeCore:
+    path: .
+  Sparkle:
+    url: https://github.com/sparkle-project/Sparkle.git
+    from: 2.6.0
+targets:
+  RipDeluxe:
+    type: application
+    platform: macOS
+    sources:
+      - path: RipDeluxe
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: GINNOV.RipDeluxe
+        PRODUCT_NAME: RipDeluxe
+        INFOPLIST_FILE: RipDeluxe/Info.plist
+        CODE_SIGN_ENTITLEMENTS: RipDeluxe/RipDeluxe.entitlements
+        CODE_SIGN_IDENTITY: "-"
+        CODE_SIGN_STYLE: Manual
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        COMBINE_HIDPI_IMAGES: YES
+        ENABLE_HARDENED_RUNTIME: NO
+    dependencies:
+      - package: RipDeluxeCore
+        product: RipDeluxeCore
+      - package: Sparkle
+        product: Sparkle
+    scheme:
+      testTargets: []
+schemes:
+  RipDeluxe:
+    build:
+      targets:
+        RipDeluxe: all
+    run:
+      config: Debug
+    archive:
+      config: Release
+  "RipDeluxe - Release":
+    build:
+      targets:
+        RipDeluxe: all
+    run:
+      config: Release
+    archive:
+      config: Release

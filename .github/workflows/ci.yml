@@ -1,0 +1,33 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  core-tests:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run RipDeluxeCore tests
+        run: swift test
+
+  build-and-test:
+    uses: GINNOV/littlethings/.github/workflows/reusable-macos-xcode-ci.yml@master
+    with:
+      project: RipDeluxe.xcodeproj
+      debug_scheme: RipDeluxe
+      release_scheme: "RipDeluxe - Release"
+      run_tests: false
+      verify_universal_binaries: |
+        RipDeluxe.app/Contents/MacOS/RipDeluxe

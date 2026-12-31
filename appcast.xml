@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" version="2.0">
+  <channel>
+    <title>RipDeluxe Changelog</title>
+    <item>
+      <title>Version 1.0.0 (Build 1)</title>
+      <description><![CDATA[
+<h4>What's New</h4>
+<ul>
+    <li><strong>Native macOS 15.0 Workbench (<code>RipDeluxe</code>):</strong> Dark-mode 3-pane SwiftUI interface with interactive entropy minimap, carved hits &amp; bookmarks sidebar, nearest-neighbor zoomable planar canvas, synchronized hex/ASCII peek bar, and keyboard scrubbing (<code>←</code>/<code>→</code>, <code>⇧←</code>/<code>⇧→</code>, <code>⌥←</code>/<code>⌥→</code>, <code>[</code>/<code>]</code>, <code>1</code>–<code>6</code>, <code>⌘+</code>/<code>⌘-</code>/<code>⌘0</code>).</li>
+    <li><strong>6 Planar Graphics Layouts (<code>RipDeluxeCore</code>):</strong> Interleaved, plane-by-plane (sequential), BOB + blitter mask, 2-bpl hardware sprites, 4-bpl attached sprites, and 1-bpl bitmap fonts — with modulo/stride, multi-frame sprite sheets, and inline per-record <code>$0RGB</code> palettes.</li>
+    <li><strong>Entropy Heatmap &amp; Auto-Carver:</strong> Shannon entropy profiling plus signature scanning for <code>FORM</code> (<code>ILBM</code>, <code>PBM</code>, <code>8SVX</code>), AmigaDOS <code>HUNK</code> (<code>000003f3</code>), ProTracker/OctaMED modules, Copper <code>COLORxx</code> lists, and Amiga packers (<code>PP20</code>, <code>CrM!</code>, <code>IMP!</code>, <code>ATN!</code>, <code>Ice!</code>, <code>RNC</code>, <code>S404</code>, <code>TPWM</code>, <code>XPKF</code>).</li>
+    <li><strong>Raw Paula Audio Scout:</strong> Interactive 8-bit signed PCM waveform scrubber with loop handles, PAL (<code>3546895 / period</code>) &amp; NTSC (<code>3579545 / period</code>) clock auditioning, live <code>AVAudioEngine</code> playback, and <code>.8svx</code> / <code>.wav</code> export.</li>
+    <li><strong>Cross-Suite Handoff &amp; Exporters:</strong> Pure-Swift IFF ILBM writer (raw &amp; ByteRun1, <code>masking=1</code>, <code>CAMG</code>), IFF 8SVX writer, WAV exporter, reproducible <code>.ripdeluxe.json</code> recipes, <strong>Edit in PixDeluxe</strong>, and <strong>Open in AuDeluxe</strong> (with <code>.8svx</code>/<code>.wav</code> fallback).</li>
+    <li><strong>Headless Stdio MCP Server (<code>--mcp-server</code>):</strong> Zero-dependency JSON-RPC 2.0 server exposing 7 tools (<code>inspect_binary</code>, <code>scan_entropy_and_signatures</code>, <code>find_palettes</code>, <code>render_planar</code>, <code>extract_container</code>, <code>export_audio</code>, <code>apply_recipe</code>) with inline base64 PNG previews.</li>
+    <li><strong>Sparkle 2 Auto-Updates:</strong> Integrated EdDSA-signed update checking via <code>appcast.xml</code> and universal (<code>arm64</code> + <code>x86_64</code>) DMG packaging.</li>
+</ul>
+]]></description>
+      <pubDate>Thu, 31 Dec 2026 11:55:12 +0000</pubDate>
+      <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+      <enclosure url="https://github.com/GINNOV/RipDeluxe/releases/download/v1.0.0.1/RipDeluxe-1.0.0_1.zip" sparkle:version="1" sparkle:shortVersionString="1.0.0" sparkle:edSignature="eTvbpKS+JbCOJ1E/Bx0kRiYxeqKXedapnv+NanfYqzjINuC3Oy7teCfBRfQzn4zGZlxghivR0uNMm0gU8GCjAw==" length="3998149" type="application/octet-stream" />
+    </item>
+  </channel>
+</rss>
