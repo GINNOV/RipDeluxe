@@ -267,15 +267,16 @@ public enum RipGuideCatalog {
                 RipGuideStep(
                     id: "am-1-map",
                     stepNumber: 1,
-                    title: "Dual PAL / NTSC Disk Map",
+                    title: "Why Everything Appears Twice",
                     tag: "Map",
-                    goal: "See how Amegas hides raw NTSC and PAL builds inside a standard DOS (OFS) floppy.",
-                    howToSpot: "Look at the Entropy strip: you'll see two nearly identical silhouettes — NTSC starts at 0x001600 and PAL starts at 0x07D400, each with its own Copper lists, HUNK, and ILBM.",
+                    goal: "Understand why the entropy strip and Detected list look mirrored on the Amegas disk.",
+                    howToSpot: "Amegas packs two full builds on one 880 KB floppy: NTSC in the first half (Tracks 1–79, 0x001600) and PAL in the second half (Tracks 90–159, 0x07D400). Gray = empty tracks, Blue = tables, Teal = graphics/code, Orange = raw Paula audio, Pink = packed bytes.",
                     trySteps: [
-                        "Scan the Entropy strip in the left sidebar — notice the repeated high-entropy audio peaks in both halves.",
+                        "Hover over the Entropy strip to read Track numbers, offsets, and what kind of bytes live under your cursor.",
+                        "Use the All / Visual / Audio / Palette / Data filter pills to separate IFF screens, Paula audio, Copper palettes, and level HUNKs.",
                         "Click Apply Step to jump to the start of the PAL build (0x07D400)."
                     ],
-                    shortcutHint: "Drag Entropy strip to scrub disk",
+                    shortcutHint: "Hover or drag Entropy strip to inspect tracks",
                     action: .jumpVisualOffset(0x07D400),
                     bookmarkName: "amegas_pal_build"
                 ),
@@ -283,13 +284,13 @@ public enum RipGuideCatalog {
                     id: "am-2-ilbm",
                     stepNumber: 2,
                     title: "Native Deluxe Paint Screens",
-                    tag: "IFF",
-                    goal: "Inspect and carve the intact FORM ILBM splash screen (and full PAL/NTSC backdrops).",
-                    howToSpot: "RipDeluxe detects 3 intact ByteRun1 Deluxe Paint screens in the ADF: NTSC (0x0343A4, 27,058 B), Stage 1 Splash (0x057B38, 13,210 B), and PAL (0x0B0178, 27,084 B).",
+                    tag: "Visual",
+                    goal: "Preview and carve the 3 intact FORM ILBM screens (NTSC backdrop, Stage 1 splash, PAL backdrop).",
+                    howToSpot: "Click the Visual pill in Detected — you will see IFF Image #1 (NTSC, 0x0343A4), #2 (Stage 1 splash at Track 63, 0x057B38), and #3 (PAL, 0x0B0178). Clicking any row decodes it directly in the canvas.",
                     trySteps: [
-                        "Click Apply Step to inspect the Stage 1 splash header at 0x057B38.",
-                        "Right-click any 'IFF ILBM' row in Detected → Extract File… to save the exact native bytes.",
-                        "Check PALETTE → Scan Nearby to borrow any screen's CMAP colors for raw rips."
+                        "Click IFF Image #2 in Detected to preview the 320×200 Stage 1 splash right in the visualizer.",
+                        "Right-click any IFF Image row → Extract File… to save the original untouched bytes.",
+                        "Check PALETTE → Scan Nearby to borrow its CMAP colors for raw planar graphics."
                     ],
                     action: .jumpHex(0x057B38),
                     bookmarkName: "amegas_stage1_splash"
@@ -299,8 +300,8 @@ public enum RipGuideCatalog {
                     stepNumber: 3,
                     title: "12 Background Tiles + Palettes",
                     tag: "Tiles",
-                    goal: "Decode all 12 level background tiles with each tile's own embedded 32-color OCS palette.",
-                    howToSpot: "At 0x0A8BB8 sit 12 records of 784 B each: 720 B of 32×36 5-bpl sequential pixels followed immediately by 64 B (32 words) of $0RGB palette data.",
+                    goal: "Decode raw headerless tiles that do not appear in the Detected list.",
+                    howToSpot: "Unlike IFF screens or HUNKs, game tiles, BOBs, sprites, and fonts have no file headers — so you find them with the Planar Canvas. At 0x0A8BB8 sit 12 records of 784 B: 720 B of 32×36 5-bpl pixels + 64 B of $0RGB palette.",
                     trySteps: [
                         "Click Apply Step to render the complete 12-tile sheet (384×36) in authentic OCS colors.",
                         "Press Bookmark (⌘B) to save this preset into a reproducible .ripdeluxe.json recipe.",

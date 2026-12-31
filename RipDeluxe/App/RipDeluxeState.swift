@@ -37,6 +37,9 @@ final class RipDeluxeState {
     var renderedImage: CGImage?
     var decodedResult: DecodedPlanarResult?
     var canvasZoom: Int = 2
+    var fitCanvasToViewport = true
+    var renderRevision: UInt64 = 0
+    var activeILBMPreviewOffset: Int? = nil
     var showTileGrid = false
     var showHexPeek = true
 
@@ -51,6 +54,7 @@ final class RipDeluxeState {
     var detectedPalettes: [DetectedPalette] = []
     var bookmarks: [RipBookmark] = []
     var selectedPaletteID: String?
+    var selectedHitCategory: CarvedHitCategory? = nil
     var hitFilter: String = ""
     var statusMessage: String?
     var recentURLs: [URL] = []
@@ -117,15 +121,38 @@ final class RipDeluxeState {
     }
 
     private func loadBinarySource(_ loaded: BinarySource) {
+        renderTask?.cancel()
         audioPlayer.stop()
         source = loaded
-        planarParams.offset = 0
+        mode = .visual
+        planarParams = PlanarParams(
+            offset: 0,
+            width: 320,
+            height: 200,
+            bitplanes: 5,
+            layout: .sequential,
+            modulo: 0,
+            frameCount: 1,
+            gridColumns: 1,
+            recordStride: 0,
+            skipSpriteControlWords: false,
+            paletteSource: .workbenchPreset,
+            showMaskOverlay: false
+        )
+        canvasZoom = 2
+        fitCanvasToViewport = true
+        showTileGrid = false
+        activeILBMPreviewOffset = nil
+        renderedImage = nil
+        decodedResult = nil
+        renderRevision &+= 1
         audioParams.offset = 0
         audioParams.length = min(8192, loaded.count)
         bookmarks = []
         entropyBlocks = []
         carvedHits = []
         detectedPalettes = []
+        selectedPaletteID = nil
         scheduleScan()
         schedulePlanarRender()
         refreshWaveform()
@@ -151,6 +178,7 @@ final class RipDeluxeState {
             mode = .visual
             planarParams = params
             canvasZoom = zoom
+            fitCanvasToViewport = true
             showTileGrid = showGrid
             schedulePlanarRender()
             showToast("Applied: \(step.title)")
@@ -160,6 +188,7 @@ final class RipDeluxeState {
             refreshWaveform()
             showToast("Loaded audio: \(step.title)")
         case .jumpVisualOffset(let offset):
+            activeILBMPreviewOffset = nil
             mode = .visual
             planarParams.offset = offset
             schedulePlanarRender()
@@ -232,9 +261,11 @@ final class RipDeluxeState {
 
     func schedulePlanarRender() {
         renderTask?.cancel()
+        activeILBMPreviewOffset = nil
         guard let currentSource = source else {
             renderedImage = nil
             decodedResult = nil
+            renderRevision &+= 1
             return
         }
         let params = planarParams
@@ -243,10 +274,33 @@ final class RipDeluxeState {
             let cg = decoded.makeCGImage()
             guard !Task.isCancelled else { return }
             await MainActor.run { [weak self] in
-                self?.decodedResult = decoded
-                self?.renderedImage = cg
+                guard let self else { return }
+                self.decodedResult = decoded
+                self.renderedImage = cg
+                self.renderRevision &+= 1
             }
         }
+    }
+
+    // MARK: - Zoom & Viewport
+
+    func zoomIn() {
+        fitCanvasToViewport = false
+        canvasZoom = min(16, canvasZoom + 1)
+    }
+
+    func zoomOut() {
+        fitCanvasToViewport = false
+        canvasZoom = max(1, canvasZoom - 1)
+    }
+
+    func setActualSize() {
+        fitCanvasToViewport = false
+        canvasZoom = 1
+    }
+
+    func toggleFitToViewport() {
+        fitCanvasToViewport.toggle()
     }
 
     func stepByte(_ delta: Int) {
@@ -297,9 +351,9 @@ final class RipDeluxeState {
     }
 
     func selectCarvedHit(_ hit: CarvedHit) {
-        jumpToOffset(hit.offset)
         switch hit.kind {
         case .copperList:
+            jumpToOffset(hit.offset)
             if let pal = detectedPalettes.first(where: { $0.offset == hit.offset }) {
                 applyDetectedPalette(pal)
             }
@@ -309,13 +363,49 @@ final class RipDeluxeState {
                 audioParams.offset = hit.offset
                 audioParams.length = len
                 refreshWaveform()
+            } else {
+                jumpToOffset(hit.offset)
             }
-        case .iffILBM, .iffPBM:
+        case .rawPaulaAudio:
+            mode = .audio
+            audioParams.offset = hit.offset
+            let remaining = max(2, (source?.count ?? 0) - hit.offset)
+            audioParams.length = min(hit.length ?? 8192, remaining)
+            refreshWaveform()
+            showToast("Loaded raw audio — press Space to play")
+        case .iffILBM:
+            if let len = hit.length,
+               let slice = source?.slice(offset: hit.offset, length: len),
+               let decoded = IFFReader.decodeILBM(data: slice),
+               let cg = decoded.makeCGImage() {
+                renderTask?.cancel()
+                mode = .visual
+                planarParams.offset = hit.offset
+                planarParams.width = decoded.width
+                planarParams.height = decoded.height
+                planarParams.bitplanes = decoded.bitplanes
+                planarParams.frameCount = 1
+                planarParams.gridColumns = 1
+                planarParams.paletteSource = .fixed(decoded.palette)
+                activeILBMPreviewOffset = hit.offset
+                fitCanvasToViewport = true
+                decodedResult = decoded
+                renderedImage = cg
+                renderRevision &+= 1
+                showToast("Previewing IFF ILBM (\(decoded.width)×\(decoded.height))")
+                return
+            }
+            jumpToOffset(hit.offset)
+            if let pal = detectedPalettes.first(where: { $0.sourceKind == .ilbmCMAP && abs($0.offset - hit.offset) < 128 }) {
+                applyDetectedPalette(pal)
+            }
+        case .iffPBM:
+            jumpToOffset(hit.offset)
             if let pal = detectedPalettes.first(where: { $0.sourceKind == .ilbmCMAP && abs($0.offset - hit.offset) < 128 }) {
                 applyDetectedPalette(pal)
             }
         default:
-            break
+            jumpToOffset(hit.offset)
         }
     }
 

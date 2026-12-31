@@ -3,6 +3,23 @@
   <channel>
     <title>RipDeluxe Changelog</title>
     <item>
+      <title>Version 1.1.1 (Build 3)</title>
+      <description><![CDATA[
+<h4>What's New</h4>
+<ul>
+    <li><strong>Native Carved <code>FORM ILBM</code> Preview (<code>IFFReader</code>):</strong> Bounds-checked ILBM decoder (raw + ByteRun1 + optional <code>masking=1</code> mask plane) so clicking any detected <code>IFF Image</code> row renders it directly at its true <code>BMHD</code> dimensions and palette.</li>
+    <li><strong>Automatic Raw Paula Audio Detection (<code>AudioRegionScanner</code>):</strong> Scans binaries and ADFs for headerless 8-bit signed PCM audio regions using entropy, DC offset, dynamic range, and lag-1 waveform autocorrelation. Clicking a row jumps straight into Audio Scout.</li>
+    <li><strong>Entropy Hover Readout, Legend &amp; Category Filters:</strong> Live Track/offset/classification readout while hovering the entropy strip, a compact 5-color legend (<code>Empty</code>, <code>Tables</code>, <code>Visual</code>, <code>Audio</code>, <code>Packed</code>), <code>All</code> / <code>Visual</code> / <code>Audio</code> / <code>Palette</code> / <code>Data</code> filter pills, category icons &amp; badges, distinct numbered hit titles, and ADF track prefixes (<code>T63 · 0x057B38</code>).</li>
+    <li>**Clearer <em>Amegas</em> Guide Context:** Explains why items mirror across the disk (NTSC build at <code>0x001600</code>, PAL build at <code>0x07D400</code>, splash between them) and why headerless tiles/BOBs/sprites/fonts don't appear in <code>Detected</code>.</li>
+    <li><strong>Dynamic Visualizer Viewport Resize:</strong> Replaced the stale infinite frame inside <code>ScrollView</code> with a <code>GeometryReader</code>-computed document size + <strong>Fit</strong> mode (<code>⌘9</code>) snapping to crisp integer zoom (<code>1×</code>–<code>16×</code>), and reset <code>planarParams</code> / <code>renderedImage</code> cleanly on file load.</li>
+    <li><strong>Reduced Copper Noise:</strong> Tightened <code>CopperScanner</code> thresholds to filter accidental 4-write non-terminated false positives.</li>
+</ul>
+]]></description>
+      <pubDate>Thu, 31 Dec 2026 16:10:16 +0000</pubDate>
+      <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+      <enclosure url="https://github.com/GINNOV/RipDeluxe/releases/download/v1.1.1.3/RipDeluxe-1.1.1_3.zip" sparkle:version="3" sparkle:shortVersionString="1.1.1" sparkle:edSignature="zBVs/J8MXH3+1G6TSF88ZdlV6Le3+ZHASJ6+oU4uS01myPAfk2r0L+bQSwLCT5kNJjDMf/4vOQqezYa5+HGVCA==" length="4198044" type="application/octet-stream" />
+    </item>
+    <item>
       <title>Version 1.1.0 (Build 2)</title>
       <description><![CDATA[
 <h4>What's New</h4>

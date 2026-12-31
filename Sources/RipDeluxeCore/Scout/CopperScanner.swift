@@ -65,7 +65,7 @@ public enum CopperScanner {
                 }
             }
 
-            if colorWrites >= 4 && instrCount >= 5 {
+            if colorWrites >= 8 || (hasTerminator && colorWrites >= 4 && instrCount >= 5) {
                 let maxIdx = colorMap.keys.max() ?? 0
                 let targetSize = maxIdx >= 16 ? 32 : max(4, maxIdx + 1)
                 var palette = [RGBColor](repeating: RGBColor(r: 0, g: 0, b: 0), count: targetSize)

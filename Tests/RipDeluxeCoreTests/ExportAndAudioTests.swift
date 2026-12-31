@@ -36,6 +36,21 @@ struct ExportAndAudioTests {
             indexedPixels: pixels, compression: .byteRun1
         )
         #expect(SignatureScanner.scan(source: BinarySource(data: packed, fileName: "packed.iff")).first?.detail.contains("ByteRun1") == true)
+
+        // Round-trip decode both raw+mask and ByteRun1 ILBMs via IFFReader
+        let decodedRaw = try #require(IFFReader.decodeILBM(data: raw))
+        #expect(decodedRaw.width == 32)
+        #expect(decodedRaw.height == 8)
+        #expect(decodedRaw.bitplanes == 2)
+        #expect(decodedRaw.indexedPixels == pixels)
+        #expect(decodedRaw.maskPixels == mask)
+        #expect(decodedRaw.palette == pal)
+
+        let decodedPacked = try #require(IFFReader.decodeILBM(data: packed))
+        #expect(decodedPacked.width == 32)
+        #expect(decodedPacked.height == 8)
+        #expect(decodedPacked.indexedPixels == pixels)
+        #expect(decodedPacked.maskPixels == nil)
     }
 
     @Test("Encodes valid IFF 8SVX with loop and 8-bit unsigned WAV")

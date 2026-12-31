@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.1.1 (Build 3) — 2026-12-31
+
+### Added
+- **Native Carved `FORM ILBM` Preview (`IFFReader`):** Bounds-checked ILBM decoder (raw + ByteRun1 + optional `masking=1` mask plane) so clicking any detected `IFF Image` row renders it directly at its true `BMHD` dimensions and palette.
+- **Automatic Raw Paula Audio Detection (`AudioRegionScanner`):** Scans binaries and ADFs for headerless 8-bit signed PCM audio regions using entropy, DC offset, dynamic range, and lag-1 waveform autocorrelation. Clicking a row jumps straight into Audio Scout.
+- **Entropy Hover Readout, Legend & Category Filters:** Live Track/offset/classification readout while hovering the entropy strip, a compact 5-color legend (`Empty`, `Tables`, `Visual`, `Audio`, `Packed`), `All` / `Visual` / `Audio` / `Palette` / `Data` filter pills, category icons & badges, distinct numbered hit titles, and ADF track prefixes (`T63 · 0x057B38`).
+- **Clearer *Amegas* Guide Context:** Explains why items mirror across the disk (NTSC build at `0x001600`, PAL build at `0x07D400`, splash between them) and why headerless tiles/BOBs/sprites/fonts don't appear in `Detected`.
+
+### Fixed
+- **Dynamic Visualizer Viewport Resize:** Replaced the stale infinite frame inside `ScrollView` with a `GeometryReader`-computed document size + **Fit** mode (`⌘9`) snapping to crisp integer zoom (`1×`–`16×`), and reset `planarParams` / `renderedImage` cleanly on file load.
+- **Reduced Copper Noise:** Tightened `CopperScanner` thresholds to filter accidental 4-write non-terminated false positives.
+
 ## 1.1.0 (Build 2) — 2026-12-31
 
 ### Added

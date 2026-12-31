@@ -1,5 +1,23 @@
 import Foundation
 
+public enum CarvedHitCategory: String, CaseIterable, Codable, Identifiable, Sendable {
+    case visual
+    case audio
+    case palette
+    case data
+
+    public var id: String { rawValue }
+
+    public var displayName: String {
+        switch self {
+        case .visual: return "Visual"
+        case .audio: return "Audio"
+        case .palette: return "Palette"
+        case .data: return "Data"
+        }
+    }
+}
+
 public enum CarvedHitKind: Codable, Sendable, Equatable {
     case iffILBM
     case iffPBM
@@ -7,8 +25,22 @@ public enum CarvedHitKind: Codable, Sendable, Equatable {
     case iffOther
     case amigaHunk
     case trackerModule
+    case rawPaulaAudio
     case packer(String)
     case copperList
+
+    public var category: CarvedHitCategory {
+        switch self {
+        case .iffILBM, .iffPBM:
+            return .visual
+        case .iff8SVX, .trackerModule, .rawPaulaAudio:
+            return .audio
+        case .copperList:
+            return .palette
+        case .amigaHunk, .packer, .iffOther:
+            return .data
+        }
+    }
 
     public var displayName: String {
         switch self {
@@ -18,8 +50,23 @@ public enum CarvedHitKind: Codable, Sendable, Equatable {
         case .iffOther: return "FORM IFF"
         case .amigaHunk: return "HUNK"
         case .trackerModule: return "Tracker Module"
+        case .rawPaulaAudio: return "Raw Paula Audio"
         case .packer(let name): return "Packer (\(name))"
         case .copperList: return "Copper List"
+        }
+    }
+
+    public var baseTitle: String {
+        switch self {
+        case .iffILBM: return "IFF Image"
+        case .iffPBM: return "IFF PBM"
+        case .iff8SVX: return "8SVX Sample"
+        case .iffOther: return "IFF Container"
+        case .amigaHunk: return "AmigaDOS HUNK"
+        case .trackerModule: return "Tracker Module"
+        case .rawPaulaAudio: return "Raw Paula Audio"
+        case .packer(let name): return name
+        case .copperList: return "Copper Palette"
         }
     }
 
@@ -31,6 +78,7 @@ public enum CarvedHitKind: Codable, Sendable, Equatable {
         case .iffOther: return "iff"
         case .amigaHunk: return "hunk"
         case .trackerModule: return "mod"
+        case .rawPaulaAudio: return "raw"
         case .packer: return "bin"
         case .copperList: return "cop"
         }
@@ -44,6 +92,8 @@ public struct CarvedHit: Identifiable, Codable, Sendable, Equatable {
     public let length: Int?
     public let title: String
     public let detail: String
+
+    public var category: CarvedHitCategory { kind.category }
 
     public init(kind: CarvedHitKind, offset: Int, length: Int?, title: String, detail: String) {
         self.kind = kind
@@ -127,7 +177,6 @@ public enum SignatureScanner {
             else {
                 for (magic, name) in packerMagicTable {
                     if b0 == magic[0] && b1 == magic[1] && b2 == magic[2] && b3 == magic[3] {
-                        // Validate RNC payload bounds when possible
                         if magic[0] == 0x52 && magic[1] == 0x4E && magic[2] == 0x43 {
                             guard let unpacked = source.readUInt32BE(at: i + 4),
                                   let packed = source.readUInt32BE(at: i + 8),
@@ -140,7 +189,7 @@ public enum SignatureScanner {
                                 offset: i,
                                 length: Int(packed) + 18,
                                 title: name,
-                                detail: "\(packed) → \(unpacked) B"
+                                detail: "\(formatBytes(Int(packed))) → \(formatBytes(Int(unpacked)))"
                             ))
                         } else {
                             hits.append(CarvedHit(
@@ -159,18 +208,68 @@ public enum SignatureScanner {
             i += 1
         }
 
-        // Add plausible Copper lists
+        // Plausible Copper COLORxx palettes
         for cop in CopperScanner.scan(source: source) {
             hits.append(CarvedHit(
                 kind: .copperList,
                 offset: cop.offset,
                 length: cop.length,
-                title: "Copper List",
-                detail: "\(cop.colorWrites) color writes · \(cop.instructionCount) instr"
+                title: "Copper Palette",
+                detail: "\(cop.colorWrites) colors · \(cop.instructionCount) moves"
             ))
         }
 
-        return hits.sorted { $0.offset < $1.offset }
+        // Headerless raw Paula 8-bit signed PCM audio regions
+        let knownAudioRanges: [Range<Int>] = hits.compactMap { hit in
+            guard hit.kind == .iff8SVX || hit.kind == .trackerModule else { return nil }
+            let len = hit.length ?? 4096
+            return hit.offset..<(hit.offset + len)
+        }
+        for region in AudioRegionScanner.scan(source: source) {
+            let regRange = region.offset..<(region.offset + region.length)
+            if knownAudioRanges.contains(where: { $0.overlaps(regRange) }) {
+                continue
+            }
+            hits.append(CarvedHit(
+                kind: .rawPaulaAudio,
+                offset: region.offset,
+                length: region.length,
+                title: "Raw Paula Audio",
+                detail: "\(formatBytes(region.length)) · 8-bit PCM"
+            ))
+        }
+
+        let sorted = hits.sorted { $0.offset < $1.offset }
+        return assignDistinctTitles(sorted)
+    }
+
+    private static func assignDistinctTitles(_ hits: [CarvedHit]) -> [CarvedHit] {
+        var totals: [String: Int] = [:]
+        for hit in hits {
+            totals[hit.kind.displayName, default: 0] += 1
+        }
+        var seen: [String: Int] = [:]
+        return hits.map { hit in
+            let key = hit.kind.displayName
+            let total = totals[key] ?? 1
+            guard total > 1 else { return hit }
+            let index = (seen[key] ?? 0) + 1
+            seen[key] = index
+            return CarvedHit(
+                kind: hit.kind,
+                offset: hit.offset,
+                length: hit.length,
+                title: "\(hit.kind.baseTitle) #\(index)",
+                detail: hit.detail
+            )
+        }
+    }
+
+    private static func formatBytes(_ bytes: Int) -> String {
+        if bytes >= 1024 {
+            return String(format: "%.1f KB", Double(bytes) / 1024.0)
+        }
+        return "\(bytes) B"
     }
 
     private static func parseFORM(source: BinarySource, offset: Int) -> CarvedHit? {
@@ -180,7 +279,6 @@ public enum SignatureScanner {
             return nil
         }
 
-        // Ensure form type is printable ASCII (filters false positive "FORM" inside English text/code)
         guard formType.utf8.allSatisfy({ $0 >= 0x20 && $0 <= 0x7E }) else { return nil }
         let totalLength = 8 + Int(bodySize)
         guard totalLength >= 12 && offset + totalLength <= source.count else { return nil }
@@ -188,15 +286,15 @@ public enum SignatureScanner {
         switch formType {
         case "ILBM":
             let detail = describeILBM(source: source, formOffset: offset, formEnd: offset + totalLength)
-            return CarvedHit(kind: .iffILBM, offset: offset, length: totalLength, title: "IFF ILBM", detail: detail)
+            return CarvedHit(kind: .iffILBM, offset: offset, length: totalLength, title: "IFF Image", detail: detail)
         case "PBM ":
             let detail = describeILBM(source: source, formOffset: offset, formEnd: offset + totalLength)
             return CarvedHit(kind: .iffPBM, offset: offset, length: totalLength, title: "IFF PBM", detail: detail)
         case "8SVX":
             let detail = describe8SVX(source: source, formOffset: offset, formEnd: offset + totalLength)
-            return CarvedHit(kind: .iff8SVX, offset: offset, length: totalLength, title: "IFF 8SVX", detail: detail)
+            return CarvedHit(kind: .iff8SVX, offset: offset, length: totalLength, title: "8SVX Sample", detail: detail)
         case "ANIM", "FTXT", "SMUS", "AIFF":
-            return CarvedHit(kind: .iffOther, offset: offset, length: totalLength, title: "IFF \(formType)", detail: "\(totalLength) B")
+            return CarvedHit(kind: .iffOther, offset: offset, length: totalLength, title: "IFF \(formType)", detail: formatBytes(totalLength))
         default:
             return nil
         }
@@ -224,17 +322,20 @@ public enum SignatureScanner {
                let masking = source.readUInt8(at: payloadStart + 9),
                let comp = source.readUInt8(at: payloadStart + 10) {
                 let compStr = comp == 1 ? "ByteRun1" : "raw"
+                let colors = 1 << min(Int(bpl), 8)
                 let maskStr = masking == 0 ? "" : " · mask=\(masking)"
-                summary = "\(w)×\(h) · \(bpl) bpl · \(compStr)\(maskStr)"
+                summary = "\(w)×\(h) · \(colors) colors · \(compStr)\(maskStr)"
             }
             cursor = payloadStart + payloadLen + (payloadLen & 1)
         }
 
         if summary.isEmpty {
-            return "\(formEnd - formOffset) B"
+            return formatBytes(formEnd - formOffset)
         }
-        let chunkSummary = chunks.joined(separator: ", ")
-        return "\(summary) [\(chunkSummary)]"
+        if chunks.contains("CAMG") {
+            return "\(summary) · CAMG"
+        }
+        return summary
     }
 
     private static func describe8SVX(source: BinarySource, formOffset: Int, formEnd: Int) -> String {
@@ -251,16 +352,15 @@ public enum SignatureScanner {
                let oneShot = source.readUInt32BE(at: payloadStart),
                let repeatLen = source.readUInt32BE(at: payloadStart + 4),
                let rate = source.readUInt16BE(at: payloadStart + 12) {
-                let loopStr = repeatLen > 0 ? " · loop \(repeatLen) B" : ""
-                return "\(rate) Hz · \(oneShot + repeatLen) B\(loopStr)"
+                let loopStr = repeatLen > 0 ? " · loop" : ""
+                return "\(rate) Hz · \(formatBytes(Int(oneShot + repeatLen)))\(loopStr)"
             }
             cursor = payloadStart + payloadLen + (payloadLen & 1)
         }
-        return "\(formEnd - formOffset) B"
+        return formatBytes(formEnd - formOffset)
     }
 
     private static func parseHunkHeader(source: BinarySource, offset: Int) -> CarvedHit? {
-        // HUNK_HEADER: 0x000003F3, resident lib names (0-terminated), tableSize, firstHunk, lastHunk, sizes...
         guard let strLen = source.readUInt32BE(at: offset + 4), strLen == 0,
               let tableSize = source.readUInt32BE(at: offset + 8),
               let firstHunk = source.readUInt32BE(at: offset + 12),
@@ -274,16 +374,13 @@ public enum SignatureScanner {
         var cursor = offset + 20
         guard cursor + sizeCount * 4 <= source.count else { return nil }
 
-        var declaredSizes: [Int] = []
         for _ in 0..<sizeCount {
             guard let raw = source.readUInt32BE(at: cursor) else { return nil }
             let longs = Int(raw & 0x3FFF_FFFF)
             guard longs <= 2_000_000 else { return nil }
-            declaredSizes.append(longs * 4)
             cursor += 4
         }
 
-        // Walk hunk blocks to find exact end offset
         var hunksSeen = 0
         var steps = 0
         while cursor + 4 <= source.count && hunksSeen < sizeCount && steps < 256 {
@@ -293,12 +390,11 @@ public enum SignatureScanner {
             cursor += 4
 
             switch hunkType {
-            case 0x3E9, 0x3EA, 0x3EC, 0x3F1: // CODE, DATA, RELOC32, DEBUG
+            case 0x3E9, 0x3EA, 0x3EC, 0x3F1:
                 guard let longs = source.readUInt32BE(at: cursor) else { return nil }
                 cursor += 4
                 let byteLen = Int(longs) * 4
                 if hunkType == 0x3EC {
-                    // RELOC32 is a list of (count, hunkNum, offsets...) terminated by count==0
                     var relocCursor = cursor - 4
                     var relocSteps = 0
                     while relocCursor + 4 <= source.count && relocSteps < 1024 {
@@ -313,10 +409,10 @@ public enum SignatureScanner {
                     guard cursor + byteLen <= source.count else { return nil }
                     cursor += byteLen
                 }
-            case 0x3EB: // BSS
+            case 0x3EB:
                 guard cursor + 4 <= source.count else { break }
                 cursor += 4
-            case 0x3F0: // SYMBOL
+            case 0x3F0:
                 var symSteps = 0
                 while cursor + 4 <= source.count && symSteps < 1024 {
                     symSteps += 1
@@ -325,22 +421,21 @@ public enum SignatureScanner {
                     if longs == 0 { break }
                     cursor += Int(longs) * 4 + 4
                 }
-            case 0x3F2: // END
+            case 0x3F2:
                 hunksSeen += 1
             default:
-                // Unknown hunk type — stop gracefully
                 steps = 256
             }
         }
 
         let totalLength = (hunksSeen == sizeCount && cursor > offset) ? (cursor - offset) : nil
-        let sizeLabel = totalLength.map { "\($0) B" } ?? "header valid"
+        let sizeLabel = totalLength.map { formatBytes($0) } ?? "header valid"
         return CarvedHit(
             kind: .amigaHunk,
             offset: offset,
             length: totalLength,
             title: "AmigaDOS HUNK",
-            detail: "\(sizeCount) hunk(s) · \(sizeLabel)"
+            detail: "\(sizeLabel) · \(sizeCount) hunk(s)"
         )
     }
 }

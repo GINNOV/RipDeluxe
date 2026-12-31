@@ -68,19 +68,24 @@ struct RipDeluxeApp: App {
                 Divider()
 
                 Button("Zoom In") {
-                    state.canvasZoom = min(16, state.canvasZoom + 1)
+                    state.zoomIn()
                 }
                 .keyboardShortcut("+", modifiers: .command)
 
                 Button("Zoom Out") {
-                    state.canvasZoom = max(1, state.canvasZoom - 1)
+                    state.zoomOut()
                 }
                 .keyboardShortcut("-", modifiers: .command)
 
                 Button("Actual Size (1×)") {
-                    state.canvasZoom = 1
+                    state.setActualSize()
                 }
                 .keyboardShortcut("0", modifiers: .command)
+
+                Button("Zoom to Fit") {
+                    state.toggleFitToViewport()
+                }
+                .keyboardShortcut("9", modifiers: .command)
             }
 
             CommandGroup(replacing: .appSettings) {

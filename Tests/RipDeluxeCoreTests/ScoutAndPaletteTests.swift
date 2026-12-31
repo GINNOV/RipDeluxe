@@ -119,4 +119,34 @@ struct ScoutAndPaletteTests {
         #expect(info?.geometry.track(forOffset: 0x57800) == 63)
         #expect(info?.bootStrings.contains("Custom Loader") == true)
     }
+
+    @Test("AudioRegionScanner detects raw PCM and ignores zeros/noise")
+    func rawAudioDetection() {
+        var data = Data(repeating: 0, count: 4096)
+        // Smooth 8-bit signed PCM sine wave (8192 bytes)
+        let pcmStart = data.count
+        for i in 0..<8192 {
+            let s = Int8((sin(Double(i) * 0.14) * 90.0).rounded())
+            data.append(UInt8(bitPattern: s))
+        }
+        // High-frequency pseudo-random noise (4096 bytes)
+        var state: UInt64 = 0x9E37_79B9_7F4A_7C15
+        for _ in 0..<4096 {
+            state = state &* 6364136223846793005 &+ 1442695040888963407
+            data.append(UInt8((state >> 33) & 0xFF))
+        }
+
+        let source = BinarySource(data: data, fileName: "audio_probe.bin")
+        let regions = AudioRegionScanner.scan(source: source)
+        #expect(regions.count == 1)
+        #expect(regions[0].offset == pcmStart)
+        #expect(regions[0].length == 8192)
+
+        let hits = SignatureScanner.scan(source: source)
+        let rawHit = hits.first(where: { $0.kind == .rawPaulaAudio })
+        #expect(rawHit?.category == .audio)
+        #expect(CarvedHitKind.iffILBM.category == .visual)
+        #expect(CarvedHitKind.copperList.category == .palette)
+        #expect(CarvedHitKind.amigaHunk.category == .data)
+    }
 }

@@ -9,41 +9,46 @@ struct PlanarCanvasView: View {
         @Bindable var state = state
 
         VStack(spacing: 0) {
-            ScrollView([.horizontal, .vertical]) {
-                ZStack {
-                    if let cgImage = state.renderedImage {
-                        let zoom = CGFloat(max(1, state.canvasZoom))
-                        let dispW = CGFloat(cgImage.width) * zoom
-                        let dispH = CGFloat(cgImage.height) * zoom
+            GeometryReader { geo in
+                let scale = effectiveScale(viewportSize: geo.size)
+                let imgW = CGFloat(state.renderedImage?.width ?? 0)
+                let imgH = CGFloat(state.renderedImage?.height ?? 0)
+                let dispW = max(1, (imgW * scale).rounded())
+                let dispH = max(1, (imgH * scale).rounded())
+                let canvasW = max(geo.size.width, dispW + 48)
+                let canvasH = max(geo.size.height, dispH + 48)
 
-                        Image(decorative: cgImage, scale: 1.0, orientation: .up)
-                            .interpolation(.none)
-                            .resizable()
-                            .frame(width: dispW, height: dispH)
-                            .background(checkerboard)
-                            .overlay {
-                                if state.showTileGrid, let decoded = state.decodedResult, decoded.frameCount > 1 {
-                                    tileGridOverlay(decoded: decoded, zoom: zoom)
+                ScrollView([.horizontal, .vertical]) {
+                    ZStack {
+                        if let cgImage = state.renderedImage {
+                            Image(decorative: cgImage, scale: 1.0, orientation: .up)
+                                .interpolation(.none)
+                                .resizable()
+                                .frame(width: dispW, height: dispH)
+                                .background(checkerboard)
+                                .overlay {
+                                    if state.showTileGrid, let decoded = state.decodedResult, decoded.frameCount > 1 {
+                                        tileGridOverlay(decoded: decoded, zoom: scale)
+                                    }
                                 }
-                            }
-                            .overlay(
-                                Rectangle()
-                                    .stroke(Color.white.opacity(0.18), lineWidth: 1)
-                            )
-                            .padding(24)
-                    } else {
-                        Text("No decoded pixels")
-                            .foregroundStyle(.secondary)
-                            .padding(48)
+                                .overlay(
+                                    Rectangle()
+                                        .stroke(Color.white.opacity(0.18), lineWidth: 1)
+                                )
+                        } else {
+                            Text("No decoded pixels")
+                                .foregroundStyle(.secondary)
+                        }
                     }
+                    .frame(width: canvasW, height: canvasH)
+                    .id("\(state.renderedImage?.width ?? 0)x\(state.renderedImage?.height ?? 0)-\(Int(dispW))x\(Int(dispH))-\(state.fitCanvasToViewport)")
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(Color(red: 0.08, green: 0.09, blue: 0.11))
+                .focusable()
+                .focused($canvasFocused)
+                .onTapGesture { canvasFocused = true }
+                .onKeyPress(phases: .down, action: handleKeyPress)
             }
-            .background(Color(red: 0.08, green: 0.09, blue: 0.11))
-            .focusable()
-            .focused($canvasFocused)
-            .onTapGesture { canvasFocused = true }
-            .onKeyPress(phases: .down, action: handleKeyPress)
 
             Divider()
 
@@ -80,15 +85,25 @@ struct PlanarCanvasView: View {
                     .toggleStyle(.checkbox)
                     .controlSize(.small)
 
-                HStack(spacing: 4) {
-                    Button { state.canvasZoom = max(1, state.canvasZoom - 1) } label: {
+                HStack(spacing: 6) {
+                    Button {
+                        state.toggleFitToViewport()
+                    } label: {
+                        Text("Fit")
+                            .font(.caption.weight(state.fitCanvasToViewport ? .semibold : .regular))
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.mini)
+                    .tint(state.fitCanvasToViewport ? .accentColor : .secondary)
+
+                    Button { state.zoomOut() } label: {
                         Image(systemName: "minus.magnifyingglass")
                     }
                     .buttonStyle(.borderless)
-                    Text("\(state.canvasZoom)×")
+                    Text(zoomLabel)
                         .font(.caption.monospacedDigit())
-                        .frame(width: 28)
-                    Button { state.canvasZoom = min(16, state.canvasZoom + 1) } label: {
+                        .frame(minWidth: 36)
+                    Button { state.zoomIn() } label: {
                         Image(systemName: "plus.magnifyingglass")
                     }
                     .buttonStyle(.borderless)
@@ -98,6 +113,26 @@ struct PlanarCanvasView: View {
             .padding(.vertical, 6)
             .background(Color(nsColor: .controlBackgroundColor))
         }
+    }
+
+    private func effectiveScale(viewportSize: CGSize) -> CGFloat {
+        guard let cgImage = state.renderedImage, cgImage.width > 0, cgImage.height > 0 else {
+            return CGFloat(max(1, state.canvasZoom))
+        }
+        guard state.fitCanvasToViewport else {
+            return CGFloat(max(1, state.canvasZoom))
+        }
+        let availW = max(64, viewportSize.width - 48)
+        let availH = max(64, viewportSize.height - 48)
+        let rawScale = min(availW / CGFloat(cgImage.width), availH / CGFloat(cgImage.height))
+        if rawScale >= 1.0 {
+            return floor(min(16.0, rawScale))
+        }
+        return max(0.05, rawScale)
+    }
+
+    private var zoomLabel: String {
+        state.fitCanvasToViewport ? "Fit" : "\(state.canvasZoom)×"
     }
 
     private var checkerboard: some View {
