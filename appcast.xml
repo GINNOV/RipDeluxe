@@ -3,6 +3,22 @@
   <channel>
     <title>RipDeluxe Changelog</title>
     <item>
+      <title>Version 1.1.0 (Build 2)</title>
+      <description><![CDATA[
+<h4>What's New</h4>
+<ul>
+    <li><strong>Interactive Guides Side Rail (<code>⇧⌘G</code>):</strong> Collapsible trailing rail with track picker, numbered step pills, completion tracking, <strong>Apply Step</strong>, <strong>Bookmark</strong>, and <strong>Previous / Next</strong> navigation.</li>
+    <li><strong>Built-In Practice Disk (<code>PracticeDiskGenerator</code>):</strong> Zero-file, copyright-free synthetic binary (<code>RipDeluxe_Practice.bin</code>) with an embedded ByteRun1 <code>FORM ILBM</code>, Copper <code>COLOR00..15</code> list, 4 sequential <code>32×32</code> 4-bpl tiles with inline <code>$0RGB</code> palettes, 4 <code>32×16</code> BOB+mask frames, 8 rotating <code>16×16</code> 2-bpl hardware sprites, 16 <code>8×7</code> 1-bpl font glyphs, an embedded AmigaDOS <code>HUNK</code>, a Paula SFX, and a looping C-major arpeggio.</li>
+    <li><strong>Amegas (1987) Dissection Track (8 steps):</strong> Exact one-click presets for the dual PAL/NTSC 880 KB ADF (Stage 1 splash, PAL screen, 12 bg tiles, 41 paddle BOBs, 54 hardware sprites, <code>8×7</code> font, embedded level <code>HUNK</code>, and Karsten Obarski's looping track at period <code>716</code> PAL). Auto-selects when an Amegas ADF is opened.</li>
+    <li><strong>Field Manual Track (5 steps):</strong> Concise playbook for triaging entropy bands, locking planar alignment, hunting palettes, auditioning raw Paula PCM, and saving <code>.ripdeluxe.json</code> recipes.</li>
+    <li><strong>Styled DMG Background:</strong> Switched <code>gendmg.sh</code> to <code>dmgbuild</code> so <code>.DS_Store</code> binds the <code>BACK TO THE AMIGA</code> background and icon layout reliably without Finder AppleEvents.</li>
+</ul>
+]]></description>
+      <pubDate>Thu, 31 Dec 2026 12:26:14 +0000</pubDate>
+      <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+      <enclosure url="https://github.com/GINNOV/RipDeluxe/releases/download/v1.1.0.2/RipDeluxe-1.1.0_2.zip" sparkle:version="2" sparkle:shortVersionString="1.1.0" sparkle:edSignature="XZULH/HFXKTAQr9IfdEVjBGcYNzSPM9/1Fi9kvn4z1YyjnTe1FxNC6dodshOpWiXr+bLMUsPIANTXn7B6hmSCA==" length="4139093" type="application/octet-stream" />
+    </item>
+    <item>
       <title>Version 1.0.0 (Build 1)</title>
       <description><![CDATA[
 <h4>What's New</h4>

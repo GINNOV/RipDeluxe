@@ -58,14 +58,33 @@ final class RipDeluxeState {
     // Sheets
     var showSettings = false
 
+    // Guides
+    var showGuides = true
+    var selectedGuideTrack: RipGuideTrackID = .quickstart
+    var selectedGuideStepID: String = RipGuideCatalog.defaultStepID(for: .quickstart)
+    var completedGuideStepIDs: Set<String> = []
+
+    var isPracticeDiskLoaded: Bool {
+        source?.fileName == PracticeDiskGenerator.fileName
+    }
+
+    var isAmegasADFLoaded: Bool {
+        guard let source else { return false }
+        return RipGuideCatalog.looksLikeAmegasADF(source)
+    }
+
     @ObservationIgnored private var renderTask: Task<Void, Never>?
     @ObservationIgnored private var scanTask: Task<Void, Never>?
     @ObservationIgnored private var toastTask: Task<Void, Never>?
 
     private static let recentsKey = "RipDeluxeRecentFiles"
+    private static let completedGuidesKey = "RipDeluxeCompletedGuideSteps"
 
     init() {
         loadRecents()
+        if let saved = UserDefaults.standard.stringArray(forKey: Self.completedGuidesKey) {
+            completedGuideStepIDs = Set(saved)
+        }
     }
 
     // MARK: - File Loading
@@ -78,23 +97,104 @@ final class RipDeluxeState {
 
         do {
             let loaded = try BinarySource.load(contentsOf: url)
-            audioPlayer.stop()
-            source = loaded
-            planarParams.offset = 0
-            audioParams.offset = 0
-            audioParams.length = min(8192, loaded.count)
-            bookmarks = []
-            entropyBlocks = []
-            carvedHits = []
-            detectedPalettes = []
+            loadBinarySource(loaded)
             recordRecent(url)
-            scheduleScan()
-            schedulePlanarRender()
-            refreshWaveform()
+            if RipGuideCatalog.looksLikeAmegasADF(loaded) {
+                selectGuideTrack(.amegas)
+            }
             showToast("Loaded \(loaded.fileName)")
         } catch {
             showToast("Failed to open: \(error.localizedDescription)")
         }
+    }
+
+    func loadPracticeDisk() {
+        let practice = PracticeDiskGenerator.makeSource()
+        loadBinarySource(practice)
+        selectGuideTrack(.quickstart)
+        showGuides = true
+        showToast("Loaded Practice Disk")
+    }
+
+    private func loadBinarySource(_ loaded: BinarySource) {
+        audioPlayer.stop()
+        source = loaded
+        planarParams.offset = 0
+        audioParams.offset = 0
+        audioParams.length = min(8192, loaded.count)
+        bookmarks = []
+        entropyBlocks = []
+        carvedHits = []
+        detectedPalettes = []
+        scheduleScan()
+        schedulePlanarRender()
+        refreshWaveform()
+    }
+
+    // MARK: - Guides
+
+    func selectGuideTrack(_ trackID: RipGuideTrackID) {
+        selectedGuideTrack = trackID
+        selectedGuideStepID = RipGuideCatalog.defaultStepID(for: trackID)
+    }
+
+    func applyGuideStep(_ step: RipGuideStep) {
+        if selectedGuideTrack == .quickstart && !isPracticeDiskLoaded {
+            let practice = PracticeDiskGenerator.makeSource()
+            loadBinarySource(practice)
+        }
+        guard source != nil, let action = step.action else {
+            return
+        }
+        switch action {
+        case .applyPlanar(let params, let zoom, let showGrid):
+            mode = .visual
+            planarParams = params
+            canvasZoom = zoom
+            showTileGrid = showGrid
+            schedulePlanarRender()
+            showToast("Applied: \(step.title)")
+        case .applyAudio(let params):
+            mode = .audio
+            audioParams = params
+            refreshWaveform()
+            showToast("Loaded audio: \(step.title)")
+        case .jumpVisualOffset(let offset):
+            mode = .visual
+            planarParams.offset = offset
+            schedulePlanarRender()
+            showToast("Jumped to \(BinarySource.formatHexOffset(offset))")
+        case .jumpHex(let offset):
+            mode = .hex
+            planarParams.offset = offset
+            showToast("Jumped to \(BinarySource.formatHexOffset(offset))")
+        }
+    }
+
+    func bookmarkGuideStep(_ step: RipGuideStep) {
+        let name = step.bookmarkName ?? step.title
+        let bm: RipBookmark
+        switch step.action {
+        case .applyPlanar(let params, _, _):
+            bm = RipBookmark(name: name, kind: .planar, planarParams: params)
+        case .applyAudio(let params):
+            bm = RipBookmark(name: name, kind: .audio, audioParams: params)
+        case .jumpHex(let off), .jumpVisualOffset(let off):
+            bm = RipBookmark(name: name, kind: .container, containerOffset: off)
+        case .none:
+            return
+        }
+        bookmarks.append(bm)
+        showToast("Bookmarked \(name)")
+    }
+
+    func toggleGuideStepCompleted(_ stepID: String) {
+        if completedGuideStepIDs.contains(stepID) {
+            completedGuideStepIDs.remove(stepID)
+        } else {
+            completedGuideStepIDs.insert(stepID)
+        }
+        UserDefaults.standard.set(Array(completedGuideStepIDs), forKey: Self.completedGuidesKey)
     }
 
     func openPanel() {

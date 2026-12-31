@@ -7,33 +7,41 @@ struct ContentView: View {
     var body: some View {
         @Bindable var state = state
 
-        Group {
-            if state.source == nil {
-                WelcomeDropView()
-            } else {
-                NavigationSplitView {
-                    ScoutSidebarView()
-                        .navigationSplitViewColumnWidth(min: 230, ideal: 265, max: 320)
-                } detail: {
-                    HSplitView {
-                        VStack(spacing: 0) {
-                            centerPane
-                                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        HStack(spacing: 0) {
+            Group {
+                if state.source == nil {
+                    WelcomeDropView()
+                } else {
+                    NavigationSplitView {
+                        ScoutSidebarView()
+                            .navigationSplitViewColumnWidth(min: 215, ideal: 245, max: 300)
+                    } detail: {
+                        HSplitView {
+                            VStack(spacing: 0) {
+                                centerPane
+                                    .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-                            if state.mode != .hex && state.showHexPeek {
-                                Divider()
-                                HexPeekView(compact: true)
-                                    .frame(height: 112)
+                                if state.mode != .hex && state.showHexPeek {
+                                    Divider()
+                                    HexPeekView(compact: true)
+                                        .frame(height: 112)
+                                }
                             }
-                        }
-                        .frame(minWidth: 520, maxWidth: .infinity)
+                            .frame(minWidth: 420, maxWidth: .infinity)
 
-                        if state.mode != .hex {
-                            PlanarInspectorView()
-                                .frame(minWidth: 270, idealWidth: 300, maxWidth: 340)
+                            if state.mode != .hex {
+                                PlanarInspectorView()
+                                    .frame(minWidth: 255, idealWidth: 280, maxWidth: 320)
+                            }
                         }
                     }
                 }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+            if state.showGuides {
+                Divider()
+                GuidesSidebarView()
             }
         }
         .toolbar {
@@ -86,6 +94,13 @@ struct ContentView: View {
                 } label: {
                     Label("Open", systemImage: "folder")
                 }
+
+                Button {
+                    state.showGuides.toggle()
+                } label: {
+                    Label("Guides", systemImage: state.showGuides ? "book.fill" : "book")
+                }
+                .help("Toggle Guides (⇧⌘G)")
             }
         }
         .navigationTitle(windowTitle)

@@ -25,6 +25,15 @@ struct WelcomeDropView: View {
             .buttonStyle(.borderedProminent)
             .controlSize(.large)
 
+            Button {
+                state.loadPracticeDisk()
+            } label: {
+                Label("Try Practice Disk", systemImage: "sparkles")
+                    .font(.callout.weight(.medium))
+            }
+            .buttonStyle(.bordered)
+            .controlSize(.large)
+
             if !state.recentURLs.isEmpty {
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Recent")

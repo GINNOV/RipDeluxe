@@ -31,6 +31,10 @@ struct RipDeluxeApp: App {
                 }
                 .keyboardShortcut("o", modifiers: .command)
 
+                Button("Open Practice Disk") {
+                    state.loadPracticeDisk()
+                }
+
                 Button("Save Recipe…") {
                     state.saveRecipe()
                 }
@@ -38,6 +42,13 @@ struct RipDeluxeApp: App {
             }
 
             CommandGroup(after: .sidebar) {
+                Button("Toggle Guides") {
+                    state.showGuides.toggle()
+                }
+                .keyboardShortcut("g", modifiers: [.command, .shift])
+
+                Divider()
+
                 Button("Bookmark Current Region") {
                     state.addBookmark()
                 }
