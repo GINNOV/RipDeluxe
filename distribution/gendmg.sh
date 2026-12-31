@@ -45,7 +45,19 @@ if [ -z "$README_PATH" ]; then
     usage
 fi
 
+# Resolve absolute paths before invoking dmgbuild
+abs_path() {
+    python3 -c 'import os, sys; print(os.path.abspath(sys.argv[1]))' "$1"
+}
+
+APP_PATH="$(abs_path "$APP_PATH")"
+README_PATH="$(abs_path "$README_PATH")"
+BACKGROUND_IMAGE="$(abs_path "$BACKGROUND_IMAGE")"
+VOLUME_ICON="$(abs_path "$VOLUME_ICON")"
+DMG_PATH="$(abs_path "$DMG_PATH")"
+
 APP_NAME=$(basename "$APP_PATH")
+README_FILENAME=$(basename "$README_PATH")
 VOLUME_NAME="${APP_NAME%.app} Installer"
 
 INFO_PLIST="$APP_PATH/Contents/Info.plist"
@@ -72,18 +84,12 @@ for f in "$APP_PATH" "$README_PATH" "$BACKGROUND_IMAGE" "$VOLUME_ICON"; do
     fi
 done
 
-if [ -f "$DMG_PATH" ]; then
-    rm -f "$DMG_PATH"
-fi
+mkdir -p "$DMG_DIR"
+rm -f "$DMG_PATH"
 
 AVAILABLE_SPACE=$(df -Pk "$DMG_DIR" | awk 'END { print int($4 / 1024) }')
 if [ "$AVAILABLE_SPACE" -lt "$MIN_SPACE_MB" ]; then
     echo "Error: Insufficient disk space. Need $MIN_SPACE_MB MB, got ${AVAILABLE_SPACE} MB."
-    exit 1
-fi
-
-if ! command -v create-dmg &> /dev/null; then
-    echo "Error: create-dmg not found. Install via 'brew install create-dmg'."
     exit 1
 fi
 
@@ -92,28 +98,71 @@ codesign --sign - --force --deep "$APP_PATH" || {
     echo "Warning: Code signing failed. Continuing without signature."
 }
 
-TEMP_DIR=$(mktemp -d)
-trap 'rm -rf "$TEMP_DIR"' EXIT
+# Prefer dmgbuild (writes .DS_Store directly with background/icon layout and no Finder AppleEvents).
+DMGBUILD_CMD=()
+if command -v dmgbuild >/dev/null 2>&1; then
+    DMGBUILD_CMD=("$(command -v dmgbuild)")
+elif command -v uvx >/dev/null 2>&1; then
+    DMGBUILD_CMD=("$(command -v uvx)" dmgbuild)
+elif [ -x "$HOME/.local/bin/uvx" ]; then
+    DMGBUILD_CMD=("$HOME/.local/bin/uvx" dmgbuild)
+fi
 
-cp -R "$APP_PATH" "$TEMP_DIR/"
-README_FILENAME=$(basename "$README_PATH")
-cp "$README_PATH" "$TEMP_DIR/$README_FILENAME"
+if [ "${#DMGBUILD_CMD[@]}" -gt 0 ]; then
+    SETTINGS_FILE=$(mktemp /tmp/ripdeluxe-dmg-settings.XXXXXX.py)
+    trap 'rm -f "$SETTINGS_FILE"' EXIT
 
-create-dmg \
-    --volname "$VOLUME_NAME" \
-    --volicon "$VOLUME_ICON" \
-    --background "$BACKGROUND_IMAGE" \
-    --window-pos "$WINDOW_POS_X" "$WINDOW_POS_Y" \
-    --window-size "$WINDOW_WIDTH" "$WINDOW_HEIGHT" \
-    --icon-size "$ICON_SIZE" \
-    --icon "$APP_NAME" "$APP_POS_X" "$APP_POS_Y" \
-    --icon "$README_FILENAME" "$README_POS_X" "$README_POS_Y" \
-    --hide-extension "$APP_NAME" \
-    --app-drop-link "$APP_LINK_POS_X" "$APP_LINK_POS_Y" \
-    --no-internet-enable \
-    --skip-jenkins \
-    "$DMG_PATH" \
-    "$TEMP_DIR"
+    cat > "$SETTINGS_FILE" <<EOF
+format = 'UDZO'
+files = [$(python3 -c 'import sys; print(repr(sys.argv[1]))' "$APP_PATH"), $(python3 -c 'import sys; print(repr(sys.argv[1]))' "$README_PATH")]
+symlinks = {'Applications': '/Applications'}
+icon = $(python3 -c 'import sys; print(repr(sys.argv[1]))' "$VOLUME_ICON")
+background = $(python3 -c 'import sys; print(repr(sys.argv[1]))' "$BACKGROUND_IMAGE")
+window_rect = (($WINDOW_POS_X, $WINDOW_POS_Y), ($WINDOW_WIDTH, $WINDOW_HEIGHT))
+default_view = 'icon-view'
+show_status_bar = False
+show_tab_view = False
+show_toolbar = False
+show_pathbar = False
+show_sidebar = False
+arrange_by = None
+icon_size = $ICON_SIZE
+text_size = 12
+icon_locations = {
+    $(python3 -c 'import sys; print(repr(sys.argv[1]))' "$APP_NAME"): ($APP_POS_X, $APP_POS_Y),
+    $(python3 -c 'import sys; print(repr(sys.argv[1]))' "$README_FILENAME"): ($README_POS_X, $README_POS_Y),
+    'Applications': ($APP_LINK_POS_X, $APP_LINK_POS_Y),
+}
+EOF
+
+    echo "Building styled DMG with dmgbuild..."
+    "${DMGBUILD_CMD[@]}" --no-hidpi -s "$SETTINGS_FILE" "$VOLUME_NAME" "$DMG_PATH"
+else
+    echo "Warning: dmgbuild/uvx not found; falling back to create-dmg --skip-jenkins (no Finder .DS_Store background)."
+    if ! command -v create-dmg >/dev/null 2>&1; then
+        echo "Error: Neither dmgbuild/uvx nor create-dmg found."
+        exit 1
+    fi
+    TEMP_DIR=$(mktemp -d)
+    trap 'rm -rf "$TEMP_DIR"' EXIT
+    cp -R "$APP_PATH" "$TEMP_DIR/"
+    cp "$README_PATH" "$TEMP_DIR/$README_FILENAME"
+    create-dmg \
+        --volname "$VOLUME_NAME" \
+        --volicon "$VOLUME_ICON" \
+        --background "$BACKGROUND_IMAGE" \
+        --window-pos "$WINDOW_POS_X" "$WINDOW_POS_Y" \
+        --window-size "$WINDOW_WIDTH" "$WINDOW_HEIGHT" \
+        --icon-size "$ICON_SIZE" \
+        --icon "$APP_NAME" "$APP_POS_X" "$APP_POS_Y" \
+        --icon "$README_FILENAME" "$README_POS_X" "$README_POS_Y" \
+        --hide-extension "$APP_NAME" \
+        --app-drop-link "$APP_LINK_POS_X" "$APP_LINK_POS_Y" \
+        --no-internet-enable \
+        --skip-jenkins \
+        "$DMG_PATH" \
+        "$TEMP_DIR"
+fi
 
 echo "gendmg.sh: DMG created at: $DMG_PATH"
 ls -lh "$DMG_PATH"
